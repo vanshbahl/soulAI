@@ -61,3 +61,10 @@ Open any View file (e.g. `DiscoverView.swift`, `AIChatView.swift`, `MatchDetailV
 - [04_APP_FLOW.md](DOCS/04_APP_FLOW.md) - Application Navigation & State Flow
 - [05_BACKEND_SCHEMA.md](DOCS/05_BACKEND_SCHEMA.md) - Future PostgreSQL & API Schema
 - [06_IMPLEMENTATION_PLAN.md](DOCS/06_IMPLEMENTATION_PLAN.md) - Implementation Tracking
+
+
+## License
+
+Copyright (C) 2026 Vansh Bahl
+
+Licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE).
