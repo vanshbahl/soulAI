@@ -1,19 +1,22 @@
-# Product Requirements Document (PRD) - SoulAI
+# Product
 
-## 1. Executive Summary
-**SoulAI** is a premium native iOS dating application built with native SwiftUI. It re-imagines matchmaking by pairing artificial intelligence personality synthesis with an editorial, photography-first user interface inspired by Apple HIG, Kinfolk, and high-end lifestyle design.
+SoulAI helps people find someone who fits, and helps them say the next thing.
 
-## 2. Core Value Proposition & Emotional Goal
-- **Emotional Storytelling**: "AI understands your personality and helps you find meaningful connections."
-- **Editorial Aesthetics**: Warm off-white canvas (`#FAF8F5`), crisp white surfaces, full-bleed portrait photography, serif typography, and a single distinctive coral/rose accent (`#FF5A7A`).
-- **No Clutter / Anti-Dashboard**: Replaced long paragraphs and robotic explanation boxes with short emotional quotes, 3-4 personality tags, and intuitive natural conversations.
+## Idea
+Everyone has a **soulprint**: six traits (curiosity, warmth, play, calm, drive, romance) drawn as a six-petal shape. Overlaying two shapes shows at a glance where people meet and where they differ. The score is explained every time it's shown in full.
 
-## 3. Five Primary Application Tabs
-1. **Discover (`DiscoverView`)**: Hero screen featuring 75% full-bleed portrait cards, name/age, occupation/location, 3-4 tags, an elegant quote, and bottom floating action controls (Reject ✕, Like ♡, and AI Insight ✦).
-2. **Matches (`MatchListView` & `MatchDetailView`)**: Clean grid of high-resonance connections and deep relationship synergy profiles.
-3. **Conversations (`ConversationsListView` & `AIChatView`)**: iMessage-style clean white chat with discreet floating `"Need help replying? ✨"` assistant providing 3 natural suggested replies in a sleek bottom sheet.
-4. **AI Coach (`DatingCoachView`)**: Warm relationship companion titled *"Your Dating Companion"* with quick prompt chips (*"Help me start a conversation"*, *"Make my reply more playful"*, *"Understand this message"*) and live guidance stream.
-5. **Profile (`ProfileView`)**: Minimalist profile featuring a large circular portrait, name, personality essence summary (*"Creative explorer"*), 3 clean interest tags, and relationship intentions.
+## Tabs
+1. **Discover**: one person at a time, as a poster. Pass, like or spark. Tap for the whole profile. Like one specific answer with a note.
+2. **Matches**: people who already like you, your matches, and likes still waiting.
+3. **Chats**: conversations, with help writing when you ask for it.
+4. **Coach**: advice based on the real conversation, with drafts to send.
+5. **You**: your profile, shape, bio and settings.
 
-## 4. Emotional Match Experience
-When users match, SoulAI presents a focused emotional celebration modal (*"It's a Match ❤️"*), displaying overlapping circular portraits, compatibility percentage, and a single shared emotional insight sentence.
+## Principles
+- Say why. A number never appears without a reason one tap away.
+- Help with the next message, not the next ten. The user always presses send.
+- Likes aren't always returned. A match should mean something.
+- Nothing leaves the phone.
+
+## Out of scope for now
+Accounts, a backend, real people, photo verification, blocking and reporting, notifications, payments.
