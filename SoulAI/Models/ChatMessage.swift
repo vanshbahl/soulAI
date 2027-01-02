@@ -1,36 +1,41 @@
 import Foundation
 
-public enum MessageSender: String, Codable, Sendable {
-    case currentUser
-    case matchUser
-    case soulAIAssistant
-    case coach
+enum MessageSender: String, Codable, Sendable { case me, them }
+
+struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
+    enum Status: String, Codable, Sendable { case sent, delivered, read }
+
+    var id = UUID()
+    var sender: MessageSender
+    var content: String
+    var timestamp = Date()
+    var status: Status = .sent
+    var reaction: String?
+    /// The prompt or moment this message was written about.
+    var quoted: String?
 }
 
-public struct ChatMessage: Identifiable, Codable, Sendable {
-    public let id: UUID
-    public let sender: MessageSender
-    public let content: String
-    public let timestamp: Date
-    public let aiSuggestedReplies: [String]
-    public let aiInsightTip: String?
-    public let isTypingIndicator: Bool
+struct Conversation: Identifiable, Codable, Sendable {
+    /// Same as the match's profile id.
+    let id: UUID
+    var matchedAt = Date()
+    var messages: [ChatMessage] = []
+    var unread = 0
+    var draft = ""
 
-    public init(
-        id: UUID = UUID(),
-        sender: MessageSender,
-        content: String,
-        timestamp: Date = Date(),
-        aiSuggestedReplies: [String] = [],
-        aiInsightTip: String? = nil,
-        isTypingIndicator: Bool = false
-    ) {
-        self.id = id
-        self.sender = sender
-        self.content = content
-        self.timestamp = timestamp
-        self.aiSuggestedReplies = aiSuggestedReplies
-        self.aiInsightTip = aiInsightTip
-        self.isTypingIndicator = isTypingIndicator
-    }
+    var lastActivity: Date { messages.last?.timestamp ?? matchedAt }
+    var isNew: Bool { messages.isEmpty }
+    var isMyTurn: Bool { messages.last?.sender == .them }
+}
+
+enum ReplyTone: String, CaseIterable, Identifiable, Sendable {
+    case warm, playful, direct
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
+struct ReplySuggestion: Identifiable, Hashable, Sendable {
+    let tone: ReplyTone
+    let text: String
+    var id: String { tone.rawValue + text }
 }

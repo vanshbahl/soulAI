@@ -1,68 +1,55 @@
 import SwiftUI
 
-public enum DesignTokens {
-    // Corner Radii
-    public static let cornerRadiusHeroCard: CGFloat = 28
-    public static let cornerRadiusCard: CGFloat = 20
-    public static let cornerRadiusSmall: CGFloat = 12
-    public static let cornerRadiusPill: CGFloat = 999
-
-    // Spacing
-    public static let spacingXS: CGFloat = 4
-    public static let spacingS: CGFloat = 8
-    public static let spacingM: CGFloat = 16
-    public static let spacingL: CGFloat = 24
-    public static let spacingXL: CGFloat = 32
-
-    // Shadows
-    public static let subtleShadowRadius: CGFloat = 12
-    public static let cardShadowColor = AppColors.subtleShadow
+enum Space {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 16
+    static let l: CGFloat = 24
+    static let xl: CGFloat = 36
+    /// Side margin shared by every screen.
+    static let page: CGFloat = 20
+    /// Room the floating tab bar takes at the bottom of a screen.
+    static let tabBar: CGFloat = 78
 }
 
-public struct CleanCardModifier: ViewModifier {
-    var cornerRadius: CGFloat
-    var backgroundColor: Color
-
-    public init(cornerRadius: CGFloat = DesignTokens.cornerRadiusCard, backgroundColor: Color = AppColors.surfaceWhite) {
-        self.cornerRadius = cornerRadius
-        self.backgroundColor = backgroundColor
-    }
-
-    public func body(content: Content) -> some View {
-        content
-            .background(backgroundColor)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(AppColors.borderSubtle, lineWidth: 1)
-            )
-            .shadow(color: DesignTokens.cardShadowColor, radius: 10, x: 0, y: 4)
-    }
+enum Radius {
+    static let poster: CGFloat = 36
+    static let panel: CGFloat = 24
+    static let field: CGFloat = 16
 }
 
-public extension View {
-    func cleanCardStyle(cornerRadius: CGFloat = DesignTokens.cornerRadiusCard, backgroundColor: Color = AppColors.surfaceWhite) -> some View {
-        self.modifier(CleanCardModifier(cornerRadius: cornerRadius, backgroundColor: backgroundColor))
+enum Motion {
+    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.78)
+    static let settle = Animation.spring(response: 0.45, dampingFraction: 0.8)
+    static let hero = Animation.spring(response: 0.5, dampingFraction: 0.86)
+    static let bouncy = Animation.spring(response: 0.5, dampingFraction: 0.58)
+    static let morph = Animation.spring(response: 0.7, dampingFraction: 0.62)
+}
+
+extension Font {
+    /// Compressed black capitals-height type used for names and screen titles, like lettering on a poster.
+    static func poster(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .black).width(.compressed)
     }
 
-    // Editorial Typography Modifiers
-    func soulHeroHeadline() -> some View {
-        self.font(.system(size: 34, weight: .bold, design: .serif))
-            .foregroundColor(AppColors.textPrimary)
+    static let screenTitle = Font.system(.largeTitle, weight: .black).width(.compressed)
+    static let sectionTitle = Font.system(.title2, weight: .heavy).width(.condensed)
+    static let rowTitle = Font.system(.headline, weight: .bold)
+    static let action = Font.system(.headline, weight: .bold)
+}
+
+extension View {
+    /// A sheet of paper lying on the canvas.
+    func paper(_ color: Color = AppColors.surface, radius: CGFloat = Radius.panel) -> some View {
+        background(color, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    func soulSectionTitle() -> some View {
-        self.font(.system(size: 22, weight: .bold, design: .rounded))
-            .foregroundColor(AppColors.textPrimary)
-    }
-
-    func soulBodyText() -> some View {
-        self.font(.system(size: 15, weight: .regular))
-            .foregroundColor(AppColors.textPrimary)
-    }
-
-    func soulMetadataText() -> some View {
-        self.font(.system(size: 13, weight: .medium))
-            .foregroundColor(AppColors.textSecondary)
+    @ViewBuilder
+    func hideKeyboardBar() -> some View {
+        #if os(iOS)
+        scrollDismissesKeyboard(.interactively)
+        #else
+        self
+        #endif
     }
 }

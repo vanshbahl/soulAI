@@ -1,151 +1,133 @@
 import SwiftUI
 import Observation
 
-public enum OnboardingStep: Int, CaseIterable {
-    case basicInfo = 0
-    case interests = 1
-    case personalityTraits = 2
-    case intention = 3
-    case aiSynthesis = 4
+enum OnboardingStep: Int, CaseIterable {
+    case welcome, basics, portrait, quiz, interests, intention, reveal
+}
+
+struct QuizQuestion: Identifiable, Sendable {
+    struct Option: Sendable {
+        let text: String
+        let scene: SceneKind
+        let shift: [Trait: Double]
+    }
+    let id: Int
+    let prompt: String
+    let options: [Option]
+
+    static let all: [QuizQuestion] = [
+        QuizQuestion(id: 0, prompt: "Friday, 9 p.m.", options: [
+            .init(text: "Out, somewhere loud", scene: .record, shift: [.play: 0.25, .calm: -0.25, .drive: 0.1]),
+            .init(text: "In, something simmering", scene: .ramen, shift: [.calm: 0.25, .warmth: 0.2])
+        ]),
+        QuizQuestion(id: 1, prompt: "First day in a new city", options: [
+            .init(text: "I made a map", scene: .building, shift: [.drive: 0.3, .curiosity: 0.1]),
+            .init(text: "I'll follow my nose", scene: .nightDrive, shift: [.curiosity: 0.3, .play: 0.15])
+        ]),
+        QuizQuestion(id: 2, prompt: "A friend is having a bad week", options: [
+            .init(text: "I bring flowers", scene: .vase, shift: [.warmth: 0.35, .romance: 0.15]),
+            .init(text: "I make them laugh", scene: .camera, shift: [.play: 0.3, .warmth: 0.1])
+        ]),
+        QuizQuestion(id: 3, prompt: "An empty afternoon", options: [
+            .init(text: "Finish the project", scene: .books, shift: [.drive: 0.3, .curiosity: 0.1]),
+            .init(text: "Do nothing, well", scene: .plants, shift: [.calm: 0.3, .drive: -0.2])
+        ]),
+        QuizQuestion(id: 4, prompt: "You like someone", options: [
+            .init(text: "I tell them", scene: .wave, shift: [.romance: 0.4, .warmth: 0.1]),
+            .init(text: "I let it build", scene: .hills, shift: [.romance: 0.05, .calm: 0.15, .curiosity: 0.1])
+        ])
+    ]
 }
 
 @MainActor
 @Observable
-public final class OnboardingViewModel {
-    public var currentStep: OnboardingStep = .basicInfo
-    public var name: String = "Alex"
-    public var age: Int = 26
-    public var occupation: String = "Product Designer"
-    public var location: String = "San Francisco, CA"
-    public var selectedInterests: Set<String> = ["Spatial Audio", "Minimalist Architecture", "Specialty Coffee", "Philosophy"]
-    public var selectedTraits: Set<String> = ["Empathetic", "Curious", "Spontaneous", "Artistic"]
-    public var selectedIntention: DatingIntention = .longTerm
-    
-    // AI Synthesis state
-    public var isSynthesizing: Bool = false
-    public var synthesisProgress: Double = 0.0
-    public var generatedBio: String = ""
-    public var generatedInsights: [PersonalityInsight] = []
-    public var soulVibeSummary: String = ""
+final class OnboardingViewModel {
+    var step: OnboardingStep = .welcome
+    var goesForward = true
+    var draft = UserProfile()
+    var showMe: ShowMe = .everyone
+    private(set) var answers: [Int: Int] = [:]
+    private(set) var question = 0
+    private(set) var isReading = true
+    private(set) var readingLine = 0
+    /// Set while the chosen card is highlighted, before the next question slides in.
+    private(set) var isAdvancing = false
 
-    public let availableInterests = [
-        "Specialty Coffee", "Minimalist Architecture", "Spatial Audio", "Indie Rock",
-        "Philosophy", "Ceramics", "Japan Travel", "Redwood Hikes", "Analog Synth",
-        "Vintage Books", "Film Photography", "Late Night Drives", "Contemporary Art",
-        "Spicy Ramen", "Astronomy", "Jazz Vinyl"
-    ]
+    static let readingLines = ["Reading your answers", "Cutting your shape", "Seeing who fits"]
 
-    public let availableTraits = [
-        "Empathetic", "Curious", "Spontaneous", "Artistic", "Witty",
-        "Reflective", "Grounded", "Ambitious", "Playful", "Calm",
-        "Direct", "Introspective", "Optimistic", "Passionate"
-    ]
-
-    public init() {}
-
-    public var canProceed: Bool {
-        switch currentStep {
-        case .basicInfo:
-            return !name.trimmingCharacters(in: .whitespaces).isEmpty && age >= 18
-        case .interests:
-            return selectedInterests.count >= 2
-        case .personalityTraits:
-            return selectedTraits.count >= 2
-        case .intention:
-            return true
-        case .aiSynthesis:
-            return !isSynthesizing && !generatedBio.isEmpty
+    var canContinue: Bool {
+        switch step {
+        case .basics: !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+        case .quiz: answers.count == QuizQuestion.all.count
+        case .interests: draft.interests.count >= 3
+        case .reveal: !isReading
+        default: true
         }
     }
 
-    public func toggleInterest(_ interest: String) {
-        if selectedInterests.contains(interest) {
-            selectedInterests.remove(interest)
-        } else {
-            selectedInterests.insert(interest)
+    /// 0 on the welcome screen, 1 at the reveal. The quiz moves it a little per answer.
+    var progress: Double {
+        let quiz = step == .quiz ? Double(answers.count) / Double(QuizQuestion.all.count) * 0.9 : 0
+        return (Double(step.rawValue) + quiz) / Double(OnboardingStep.allCases.count - 1)
+    }
+
+    func next(pace: Double = 1) {
+        guard canContinue, let next = OnboardingStep(rawValue: step.rawValue + 1) else { return }
+        goesForward = true
+        withAnimation(Motion.settle) { step = next }
+        if next == .reveal { Task { await read(pace: pace) } }
+    }
+
+    func back() {
+        goesForward = false
+        if step == .quiz, question > 0 {
+            withAnimation(Motion.settle) { question -= 1 }
+        } else if let previous = OnboardingStep(rawValue: step.rawValue - 1) {
+            withAnimation(Motion.settle) { step = previous }
         }
     }
 
-    public func toggleTrait(_ trait: String) {
-        if selectedTraits.contains(trait) {
-            selectedTraits.remove(trait)
-        } else {
-            selectedTraits.insert(trait)
+    func answer(_ option: Int, pace: Double = 1) {
+        guard !isAdvancing else { return }
+        isAdvancing = true
+        Haptics.select()
+        withAnimation(Motion.morph) {
+            answers[question] = option
+            draft.soulprint = Self.soulprint(from: answers)
         }
-    }
-
-    public func nextStep() {
-        if let next = OnboardingStep(rawValue: currentStep.rawValue + 1) {
-            currentStep = next
-            if next == .aiSynthesis {
-                startAISynthesis()
+        Task {
+            try? await Task.sleep(for: .seconds(0.55 * pace))
+            isAdvancing = false
+            goesForward = true
+            if question < QuizQuestion.all.count - 1 {
+                withAnimation(Motion.settle) { question += 1 }
+            } else {
+                next(pace: pace)
             }
         }
     }
 
-    public func previousStep() {
-        if let prev = OnboardingStep(rawValue: currentStep.rawValue - 1) {
-            currentStep = prev
-        }
+    func toggle(_ interest: String) {
+        if let i = draft.interests.firstIndex(of: interest) { draft.interests.remove(at: i) } else { draft.interests.append(interest) }
     }
 
-    public func startAISynthesis() {
-        isSynthesizing = true
-        synthesisProgress = 0.1
-
-        // Simulate multi-step AI neural synthesis
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            self.synthesisProgress = 0.45
+    static func soulprint(from answers: [Int: Int]) -> Soulprint {
+        var result = Soulprint(0.45, 0.45, 0.4, 0.45, 0.4, 0.4)
+        for (question, option) in answers.sorted(by: { $0.key < $1.key }) {
+            for (trait, amount) in QuizQuestion.all[question].options[option].shift { result[trait] += amount }
         }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            self.synthesisProgress = 0.8
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-            let interestsList = self.selectedInterests.prefix(3).joined(separator: ", ")
-            self.generatedBio = "Designing intentional spaces and experiences. Believer in late-night vulnerability, slow Sunday brews, and finding cosmic resonance through \(interestsList)."
-            self.soulVibeSummary = "High emotional resonance & curious artistic mindset looking for a genuine soul connection."
-            self.generatedInsights = [
-                PersonalityInsight(
-                    title: "Emotional Resonance",
-                    value: "94% Sync",
-                    icon: "heart.text.square.fill",
-                    score: 94,
-                    explanation: "Deeply in tune with emotional nuance and empathetic communication."
-                ),
-                PersonalityInsight(
-                    title: "Curiosity Index",
-                    value: "96% Sync",
-                    icon: "brain.head.profile",
-                    score: 96,
-                    explanation: "Drawn to passionate minds and unconventional perspectives."
-                ),
-                PersonalityInsight(
-                    title: "Authenticity Quotient",
-                    value: "91% Sync",
-                    icon: "sparkles",
-                    score: 91,
-                    explanation: "Prefers transparent dialogue over dating games."
-                )
-            ]
-            self.synthesisProgress = 1.0
-            self.isSynthesizing = false
-        }
+        return result
     }
 
-    public func buildProfile() -> UserProfile {
-        UserProfile(
-            name: name.isEmpty ? "Alex" : name,
-            age: age,
-            occupation: occupation.isEmpty ? "Product Designer" : occupation,
-            location: location.isEmpty ? "San Francisco" : location,
-            personalitySummary: soulVibeSummary.isEmpty ? "Creative explorer" : soulVibeSummary,
-            interests: Array(selectedInterests),
-            traits: Array(selectedTraits),
-            intention: selectedIntention,
-            quote: "Designing spaces with intention and looking for genuine conversations.",
-            personalityInsights: generatedInsights.isEmpty ? MockDataProvider.sampleUser.personalityInsights : generatedInsights
-        )
+    private func read(pace: Double) async {
+        isReading = true
+        for line in Self.readingLines.indices {
+            withAnimation(Motion.settle) { readingLine = line }
+            try? await Task.sleep(for: .seconds(0.9 * pace))
+        }
+        draft.name = draft.name.trimmingCharacters(in: .whitespaces)
+        draft.bio = BioWriter.write(for: draft, tone: .warm)
+        Haptics.success()
+        withAnimation(Motion.morph) { isReading = false }
     }
 }

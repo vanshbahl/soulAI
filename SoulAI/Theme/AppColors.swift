@@ -1,61 +1,58 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
-/// Premium Editorial Light-Mode Color Palette for SoulAI
-public enum AppColors {
-    // MARK: - Core Accent
-    /// Deep Coral / Rose - The ONE distinctive accent
-    public static let accentCoral = Color(red: 1.0, green: 0.35, blue: 0.48)       // #FF5A7A
-    public static let accentCoralDark = Color(red: 0.92, green: 0.25, blue: 0.38)   // #EB4061
-    public static let softPeach = Color(red: 1.0, green: 0.94, blue: 0.93)         // #FFF0ED
-    public static let warmRoseTint = Color(red: 0.99, green: 0.91, blue: 0.92)      // #FDEDEF
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: 1
+        )
+    }
 
-    // MARK: - Canvas & Backgrounds (Light Mode Only)
-    public static let backgroundWarm = Color(red: 0.98, green: 0.97, blue: 0.96)    // #FAF8F5
-    public static let surfaceWhite = Color.white                                   // #FFFFFF
-    public static let surfaceNeutral = Color(red: 0.95, green: 0.94, blue: 0.92)   // #F3EFEA
-    public static let surfaceElevated = Color(red: 0.98, green: 0.97, blue: 0.95)  // #FAF7F2
+    /// A color that resolves per appearance, so every token works in light and dark.
+    init(light: UInt32, dark: UInt32) {
+        #if canImport(UIKit)
+        self.init(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+        #else
+        self.init(nsColor: NSColor(name: nil) {
+            $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(Color(hex: dark)) : NSColor(Color(hex: light))
+        })
+        #endif
+    }
+}
 
-    // MARK: - Typography & Text
-    public static let textPrimary = Color(red: 0.11, green: 0.10, blue: 0.09)      // #1C1917 (Charcoal)
-    public static let textSecondary = Color(red: 0.47, green: 0.44, blue: 0.42)    // #78716C (Warm Grey)
-    public static let textMuted = Color(red: 0.66, green: 0.64, blue: 0.62)        // #A8A29E (Muted)
-    public static let textOnAccent = Color.white
+/// Cut-paper palette: bottle green and petal pink carry the brand, poppy means "yes".
+enum AppColors {
+    // Paper stock. Fixed hues used inside artwork, identical in both appearances.
+    static let bottle = Color(hex: 0x0F4A38)
+    static let petal = Color(hex: 0xFFB7D0)
+    static let poppy = Color(hex: 0xF4452E)
+    static let butter = Color(hex: 0xFFD054)
+    static let cobalt = Color(hex: 0x2F4BD8)
+    static let night = Color(hex: 0x0C2A20)
+    static let chalk = Color(hex: 0xF6FAF3)
 
-    // MARK: - Subtle Borders & Dividers
-    public static let borderSubtle = Color.black.opacity(0.06)
-    public static let borderLight = Color.black.opacity(0.03)
+    // Semantic roles.
+    static let canvas = Color(light: 0xE6EFE4, dark: 0x0C2A20)
+    static let surface = Color(light: 0xF9FCF7, dark: 0x153B2E)
+    static let raised = Color(light: 0xD3E1D1, dark: 0x21503F)
+    static let ink = Color(light: 0x0C2A20, dark: 0xEDF5EA)
+    static let inkSoft = Color(light: 0x466055, dark: 0xA6C2B4)
+    static let hairline = Color(light: 0xC2D3C1, dark: 0x2C5E4B)
 
-    // MARK: - Status
-    public static let onlineGreen = Color(red: 0.13, green: 0.77, blue: 0.37)      // #22C55E
-
-    // MARK: - Shadows
-    public static let subtleShadow = Color.black.opacity(0.05)
-    public static let pillShadow = Color.black.opacity(0.08)
-    public static let buttonShadow = accentCoral.opacity(0.28)
-
-    // MARK: - Gradients (Used solely for imagery vignettes and subtle transitions)
-    public static let photoOverlayGradient = LinearGradient(
-        colors: [
-            Color.clear,
-            Color.black.opacity(0.2),
-            Color.black.opacity(0.85)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
-    public static let coralGradient = LinearGradient(
-        colors: [accentCoral, accentCoralDark],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    public static let softHeroGradient = LinearGradient(
-        colors: [
-            Color(red: 0.98, green: 0.92, blue: 0.90),
-            Color(red: 0.95, green: 0.91, blue: 0.89)
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
+    /// Main buttons and the user's own messages.
+    static let action = Color(light: 0x0F4A38, dark: 0xFFB7D0)
+    static let onAction = Color(light: 0xFFDCE8, dark: 0x0C2A20)
+    static let online = Color(light: 0x1E9E5A, dark: 0x5FE09A)
+    static let danger = Color(light: 0xC22F1B, dark: 0xFF8A78)
 }

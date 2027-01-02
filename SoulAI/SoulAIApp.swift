@@ -2,19 +2,20 @@ import SwiftUI
 
 @main
 struct SoulAIApp: App {
-    @State private var appState = AppState(isOnboarded: false)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var app: AppState = {
+        #if DEBUG
+        if let demo = AppState.demoFromLaunchArguments() { return demo }
+        #endif
+        return AppState()
+    }()
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if appState.isOnboarded {
-                    MainTabView()
-                } else {
-                    OnboardingView()
-                }
-            }
-            .environment(appState)
-            .preferredColorScheme(.light)
+            RootView().environment(app)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { app.saveNow() }
         }
     }
 }
