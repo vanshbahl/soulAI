@@ -1,59 +1,54 @@
-import Foundation
+import SwiftUI
 
-public struct MatchProfile: Identifiable, Codable, Sendable {
-    public let id: UUID
-    public let name: String
-    public let age: Int
-    public let occupation: String
-    public let location: String
-    public let distanceMiles: Int
-    public let quote: String
-    public let personalitySummary: String
-    public let tags: [String]
-    public let compatibilityScore: Int
-    public let emotionalInsight: String
-    public let avatarSymbol: String
-    public let photoGradientStartHex: String
-    public let photoGradientEndHex: String
-    public let analysis: MatchAnalysis
-    public var hasMatched: Bool
-    public let lastActiveAgo: String
+struct Moment: Codable, Hashable, Identifiable, Sendable {
+    var scene: SceneKind
+    var caption: String
+    var id: String { caption }
+}
 
-    public init(
-        id: UUID = UUID(),
-        name: String,
-        age: Int,
-        occupation: String,
-        location: String,
-        distanceMiles: Int,
-        quote: String,
-        personalitySummary: String,
-        tags: [String],
-        compatibilityScore: Int,
-        emotionalInsight: String,
-        avatarSymbol: String = "person.fill",
-        photoGradientStartHex: String = "#E88B7D",
-        photoGradientEndHex: String = "#4A3331",
-        analysis: MatchAnalysis,
-        hasMatched: Bool = false,
-        lastActiveAgo: String = "Active now"
-    ) {
-        self.id = id
-        self.name = name
-        self.age = age
-        self.occupation = occupation
-        self.location = location
-        self.distanceMiles = distanceMiles
-        self.quote = quote
-        self.personalitySummary = personalitySummary
-        self.tags = tags
-        self.compatibilityScore = compatibilityScore
-        self.emotionalInsight = emotionalInsight
-        self.avatarSymbol = avatarSymbol
-        self.photoGradientStartHex = photoGradientStartHex
-        self.photoGradientEndHex = photoGradientEndHex
-        self.analysis = analysis
-        self.hasMatched = hasMatched
-        self.lastActiveAgo = lastActiveAgo
-    }
+/// Ink and highlight used on someone's poster, picked to sit with their portrait.
+struct PosterPalette: Codable, Hashable, Sendable {
+    var ground: UInt32
+    var lettering: UInt32
+    var pop: UInt32
+
+    var groundColor: Color { Color(hex: ground) }
+    var letteringColor: Color { Color(hex: lettering) }
+    var popColor: Color { Color(hex: pop) }
+}
+
+/// How someone texts. Feeds `ReplyEngine`.
+struct Voice: Codable, Hashable, Sendable {
+    var opener: String
+    var aboutWork: [String]
+    var dateIdea: String
+    var banter: [String]
+    var questions: [String]
+}
+
+struct MatchProfile: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    var name: String
+    var age: Int
+    var gender: Gender
+    var occupation: String
+    var location: String
+    var distanceMiles: Int
+    var tagline: String
+    var interests: [String]
+    var intention: DatingIntention
+    var soulprint: Soulprint
+    var portrait: PortraitSpec
+    var palette: PosterPalette
+    var prompts: [PromptAnswer]
+    var moments: [Moment]
+    var voice: Voice
+    /// Already swiped right on the user, so a like becomes a match.
+    var likesYou: Bool
+    /// Sends the first message when the user doesn't.
+    var writesFirst: Bool
+    var isOnline: Bool
+
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

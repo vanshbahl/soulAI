@@ -1,114 +1,112 @@
 import SwiftUI
 
-public enum SoulButtonStyle {
-    case primaryGradient
-    case secondaryGlass
-    case outline
-    case glow
+/// Paper gives a little when you press it.
+struct PressStyle: ButtonStyle {
+    var scale = 0.95
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(Motion.snappy, value: configuration.isPressed)
+    }
 }
 
-public struct SoulButton: View {
+struct SoulButton: View {
+    enum Kind { case primary, yes, quiet }
+
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
-    let iconName: String?
-    let style: SoulButtonStyle
-    let fullWidth: Bool
+    var icon: String?
+    var kind: Kind = .primary
     let action: () -> Void
 
-    @State private var isPressed: Bool = false
-
-    public init(
-        title: String,
-        iconName: String? = nil,
-        style: SoulButtonStyle = .primaryGradient,
-        fullWidth: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.title = title
-        self.iconName = iconName
-        self.style = style
-        self.fullWidth = fullWidth
-        self.action = action
-    }
-
-    public var body: some View {
-        Button(action: {
-            #if os(iOS)
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            #endif
+    var body: some View {
+        Button {
+            Haptics.tap()
             action()
-        }) {
-            HStack(spacing: 8) {
-                if let iconName = iconName {
-                    Image(systemName: iconName)
-                        .font(.system(size: 15, weight: .semibold))
-                }
+        } label: {
+            HStack(spacing: Space.s) {
+                if let icon { Image(systemName: icon) }
                 Text(title)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
             }
-            .foregroundColor(foregroundColor)
-            .padding(.vertical, 16)
-            .padding(.horizontal, 24)
-            .frame(maxWidth: fullWidth ? .infinity : nil)
-            .background(backgroundView)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(borderOverlay)
-            .shadow(color: shadowColor, radius: 10, x: 0, y: 4)
-            .scaleEffect(isPressed ? 0.98 : 1.0)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isPressed)
+            .font(.action)
+            .foregroundStyle(foreground)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(background, in: Capsule())
+            .contentShape(Capsule())
         }
-        .buttonStyle(PlainButtonStyle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
-                .onEnded { _ in isPressed = false }
-        )
+        .buttonStyle(PressStyle())
+        .opacity(isEnabled ? 1 : 0.4)
     }
 
-    private var foregroundColor: Color {
-        switch style {
-        case .primaryGradient, .glow:
-            return .white
-        case .secondaryGlass:
-            return AppColors.textPrimary
-        case .outline:
-            return AppColors.accentCoral
+    private var foreground: Color {
+        switch kind {
+        case .primary: AppColors.onAction
+        case .yes: AppColors.night
+        case .quiet: AppColors.ink
         }
     }
 
-    @ViewBuilder
-    private var backgroundView: some View {
-        switch style {
-        case .primaryGradient, .glow:
-            AppColors.accentCoral
-        case .secondaryGlass:
-            AppColors.surfaceWhite
-        case .outline:
-            Color.clear
+    private var background: Color {
+        switch kind {
+        case .primary: AppColors.action
+        case .yes: AppColors.poppy
+        case .quiet: AppColors.raised
         }
     }
+}
 
-    @ViewBuilder
-    private var borderOverlay: some View {
-        switch style {
-        case .outline:
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(AppColors.accentCoral, lineWidth: 1.5)
-        case .secondaryGlass:
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(AppColors.borderSubtle, lineWidth: 1)
-        default:
-            EmptyView()
+/// A round-ish icon button cut in the soulprint shape.
+struct CutoutButton: View {
+    let icon: String
+    let label: String
+    var size: CGFloat = 60
+    var fill: Color = AppColors.surface
+    var tint: Color = AppColors.ink
+    var turn: Double = 0
+    let action: () -> Void
+
+    private static let outline = Soulprint(0.9, 0.7, 0.95, 0.75, 0.9, 0.7)
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.36, weight: .heavy))
+                .foregroundStyle(tint)
+                .frame(width: size, height: size)
+                .background {
+                    SoulprintShape(Self.outline, softness: 0.72)
+                        .fill(fill)
+                        .rotationEffect(.degrees(turn))
+                        .shadow(color: .black.opacity(0.22), radius: 3, x: 1, y: 3)
+                }
+                .contentShape(Circle())
         }
+        .buttonStyle(PressStyle(scale: 0.86))
+        .accessibilityLabel(label)
     }
+}
 
-    private var shadowColor: Color {
-        switch style {
-        case .primaryGradient, .glow:
-            return AppColors.buttonShadow
-        case .secondaryGlass:
-            return AppColors.subtleShadow
-        default:
-            return Color.clear
+/// Plain circular control for headers and toolbars.
+struct IconButton: View {
+    let icon: String
+    let label: String
+    var fill: Color = AppColors.surface
+    var tint: Color = AppColors.ink
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(width: 44, height: 44)
+                .background(fill, in: Circle())
+                .contentShape(Circle())
         }
+        .buttonStyle(PressStyle(scale: 0.88))
+        .accessibilityLabel(label)
     }
 }

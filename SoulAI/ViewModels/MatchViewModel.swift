@@ -1,34 +1,28 @@
 import SwiftUI
 import Observation
 
-public enum MatchFilter: String, CaseIterable, Identifiable {
-    case all = "All Matches"
-    case highSync = "90%+ Soul Sync"
-    case active = "Active Today"
-
-    public var id: String { rawValue }
+enum MatchSort: String, CaseIterable, Identifiable {
+    case newest, fit, nearest
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .newest: "Newest"
+        case .fit: "Best fit"
+        case .nearest: "Nearest"
+        }
+    }
 }
 
 @MainActor
 @Observable
-public final class MatchViewModel {
-    public var filter: MatchFilter = .all
-    public var searchQuery: String = ""
+final class MatchViewModel {
+    var sort: MatchSort = .newest
 
-    public init() {}
-
-    public func filteredMatches(from matches: [MatchProfile]) -> [MatchProfile] {
-        matches.filter { match in
-            let matchesQuery = searchQuery.isEmpty || match.name.localizedCaseInsensitiveContains(searchQuery) || match.occupation.localizedCaseInsensitiveContains(searchQuery)
-            
-            switch filter {
-            case .all:
-                return matchesQuery
-            case .highSync:
-                return matchesQuery && match.compatibilityScore >= 90
-            case .active:
-                return matchesQuery && match.lastActiveAgo.contains("m") || match.lastActiveAgo.contains("now")
-            }
+    func sorted(_ matches: [MatchProfile], score: (MatchProfile) -> Int) -> [MatchProfile] {
+        switch sort {
+        case .newest: matches
+        case .fit: matches.sorted { score($0) > score($1) }
+        case .nearest: matches.sorted { $0.distanceMiles < $1.distanceMiles }
         }
     }
 }

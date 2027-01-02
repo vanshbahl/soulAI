@@ -1,67 +1,61 @@
 import SwiftUI
 
-public struct TagPillView: View {
+struct TagPillView: View {
     let title: String
-    let icon: String?
-    let isSelected: Bool
-    let isSelectable: Bool
-    let action: (() -> Void)?
+    var isSelected = false
+    var isShared = false
+    var action: (() -> Void)?
 
-    public init(
-        title: String,
-        icon: String? = nil,
-        isSelected: Bool = false,
-        isSelectable: Bool = false,
-        action: (() -> Void)? = nil
-    ) {
-        self.title = title
-        self.icon = icon
-        self.isSelected = isSelected
-        self.isSelectable = isSelectable
-        self.action = action
-    }
-
-    public var body: some View {
-        Group {
-            if isSelectable {
-                Button(action: {
-                    #if os(iOS)
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    #endif
-                    action?()
-                }) {
-                    pillContent
-                }
-                .buttonStyle(PlainButtonStyle())
-            } else {
-                pillContent
-            }
+    var body: some View {
+        if let action {
+            Button {
+                Haptics.select()
+                action()
+            } label: { pill }
+            .buttonStyle(PressStyle())
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            pill
         }
     }
 
-    private var pillContent: some View {
-        HStack(spacing: 5) {
-            if let icon = icon {
-                Image(systemName: icon)
-                    .font(.system(size: 11))
-                    .foregroundColor(isSelected ? .white : AppColors.accentCoral)
-            }
+    private var pill: some View {
+        Text(title)
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundStyle(isSelected ? AppColors.onAction : isShared ? AppColors.night : AppColors.ink)
+            .padding(.horizontal, 15)
+            .frame(minHeight: action == nil ? 36 : 44)
+            .background(isSelected ? AppColors.action : isShared ? AppColors.butter : AppColors.surface, in: Capsule())
+            .contentShape(Capsule())
+            .animation(Motion.snappy, value: isSelected)
+    }
+}
 
-            Text(title)
-                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                .foregroundColor(isSelected ? .white : AppColors.textPrimary)
+/// Lays children out left to right and wraps, like words on a page.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? rows.width, height: rows.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, point) in zip(subviews, arrange(width: bounds.width, subviews).points) {
+            view.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(
-            isSelected ? AppColors.accentCoral : AppColors.surfaceWhite.opacity(0.85)
-        )
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(isSelected ? Color.clear : AppColors.borderSubtle, lineWidth: 1)
-        )
-        .shadow(color: isSelected ? AppColors.buttonShadow : Color.clear, radius: 4, x: 0, y: 2)
-        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isSelected)
+    }
+
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> (points: [CGPoint], width: CGFloat, height: CGFloat) {
+        var points: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            row = max(row, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return (points, widest, y + row)
     }
 }

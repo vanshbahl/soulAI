@@ -1,132 +1,180 @@
 import SwiftUI
 
-public struct MatchListView: View {
-    @Environment(AppState.self) private var appState
-    @State private var viewModel = MatchViewModel()
+struct MatchListView: View {
+    @Environment(AppState.self) private var app
+    @State private var model = MatchViewModel()
 
-    public init() {}
+    var body: some View {
+        let matches = model.sorted(app.matches, score: app.score)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: Space.l) {
+                HStack {
+                    Text("Matches").font(.poster(52)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if matches.count > 1 { sortMenu }
+                }
+                .padding(.horizontal, Space.page)
 
-    public var body: some View {
-        ZStack {
-            BackgroundAtmosphereView()
+                if !app.admirers.isEmpty { admirers }
 
-            VStack(alignment: .leading, spacing: 16) {
-                // Header
-                headerView
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
+                if matches.isEmpty {
+                    EmptyStateView(
+                        art: app.user.soulprint,
+                        title: "No matches yet",
+                        message: app.admirers.isEmpty ? "When someone you like likes you back, they'll be here." : "You've got a head start. The people above already said yes.",
+                        actionTitle: "Go to Discover"
+                    ) { withAnimation(Motion.bouncy) { app.selectedTab = .discover } }
+                    .padding(.top, Space.l)
+                } else {
+                    grid(matches)
+                }
 
-                // Matches Grid
-                let matches = appState.matches
+                if !app.waiting.isEmpty { waiting }
+            }
+            .padding(.top, Space.s)
+            .padding(.bottom, Space.tabBar + Space.l)
+        }
+        .foregroundStyle(AppColors.ink)
+    }
 
-                ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                        ForEach(matches) { match in
-                            matchGridCard(match)
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort", selection: $model.sort.animation(Motion.settle)) {
+                ForEach(MatchSort.allCases) { Text($0.title).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(model.sort.title)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .bold))
+            }
+            .font(.system(.subheadline, weight: .bold))
+            .foregroundStyle(AppColors.ink)
+            .padding(.horizontal, 15)
+            .frame(height: 44)
+            .background(AppColors.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sort by \(model.sort.title)")
+    }
+
+    /// People who already like you. Tap to see the whole profile and answer.
+    private var admirers: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.admirers.count == 1 ? "1 person likes you" : "\(app.admirers.count) people like you").font(.sectionTitle)
+                Text("Like them back and it's a match.").font(.subheadline)
+            }
+            .padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(app.admirers) { person in
+                        Button { open(person, "admirer") } label: {
+                            PortraitView(spec: person.portrait, focus: .bust)
+                                .frame(width: 112, height: 138)
+                                .overlay(alignment: .bottomLeading) {
+                                    Text(person.name)
+                                        .font(.poster(28))
+                                        .foregroundStyle(person.palette.letteringColor)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 5)
+                                        .background(person.palette.groundColor, in: UnevenRoundedRectangle(topTrailingRadius: 16, style: .continuous))
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                .heroSource("admirer-\(person.id)", open: app.hero)
                         }
+                        .buttonStyle(PressStyle())
+                        .accessibilityLabel("\(person.name) likes you")
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 120)
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .foregroundStyle(AppColors.night)
+        .padding(.vertical, 20)
+        .background(AppColors.petal)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .padding(.horizontal, 14)
+    }
+
+    /// Two columns of uneven tiles, like posters pasted on a wall.
+    private func grid(_ matches: [MatchProfile]) -> some View {
+        let heights: [CGFloat] = [258, 214, 236, 262]
+        // Each tile goes on top of whichever column is shorter.
+        var columns: [[(person: MatchProfile, height: CGFloat)]] = [[], []]
+        for (i, person) in matches.enumerated() {
+            let filled = columns.map { $0.reduce(0) { $0 + $1.height } }
+            columns[filled[0] <= filled[1] ? 0 : 1].append((person, heights[i % heights.count]))
+        }
+        return HStack(alignment: .top, spacing: 12) {
+            ForEach(0..<2, id: \.self) { column in
+                VStack(spacing: 12) {
+                    ForEach(columns[column], id: \.person.id) { tile($0.person, height: $0.height) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, 14)
+    }
+
+    private func tile(_ person: MatchProfile, height: CGFloat) -> some View {
+        Button { open(person, "grid") } label: {
+            PortraitView(spec: person.portrait, focus: .poster)
+                .frame(height: height - 46)
+                .frame(height: height, alignment: .top)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottomLeading) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(person.name).font(.poster(40)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("\(person.age)").font(.poster(20)).foregroundStyle(person.palette.popColor)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(person.palette.letteringColor)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 24)
+                    .padding(.bottom, 8)
+                    .background(PaperEdge().fill(person.palette.groundColor))
+                }
+                .overlay(alignment: .topLeading) { FitBadge(person: person, compact: true).padding(10) }
+                .overlay(alignment: .topTrailing) {
+                    if app.conversation(person.id)?.isNew == true {
+                        Text("New")
+                            .font(.system(.caption, weight: .heavy))
+                            .foregroundStyle(AppColors.night)
+                            .padding(.horizontal, 9)
+                            .frame(height: 26)
+                            .background(AppColors.poppy, in: Capsule())
+                            .padding(12)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .heroSource("grid-\(person.id)", open: app.hero)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(person.name), \(person.age), \(person.occupation), \(app.score(person)) fit")
+    }
+
+    private var waiting: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Waiting to hear back").font(.sectionTitle)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(app.waiting) { person in
+                        Button { open(person, "waiting") } label: {
+                            VStack(spacing: 6) {
+                                SoulAvatar(person: person, size: 72).opacity(0.75)
+                                Text(person.name).font(.system(.footnote, weight: .semibold))
+                            }
+                        }
+                        .buttonStyle(PressStyle())
+                    }
                 }
             }
         }
+        .padding(.horizontal, Space.page)
     }
 
-    // MARK: - Header
-    private var headerView: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Matches")
-                .font(.system(size: 32, weight: .bold, design: .serif))
-                .foregroundColor(AppColors.textPrimary)
-
-            Text("Curated connections with high emotional resonance")
-                .font(.system(size: 14))
-                .foregroundColor(AppColors.textSecondary)
-        }
+    private func open(_ person: MatchProfile, _ source: String) {
+        Haptics.tap()
+        app.hero = HeroContext(person: person, sourceID: "\(source)-\(person.id)")
     }
-
-    // MARK: - Grid Card
-    private func matchGridCard(_ match: MatchProfile) -> some View {
-        Button(action: {
-            appState.selectedMatchForDetail = match
-        }) {
-            VStack(alignment: .leading, spacing: 10) {
-                // Photo Canvas
-                ZStack(alignment: .topTrailing) {
-                    LinearGradient(
-                        colors: [Color(hex: match.photoGradientStartHex), Color(hex: match.photoGradientEndHex)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .frame(height: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(
-                        Text(String(match.name.prefix(1)))
-                            .font(.system(size: 40, weight: .bold, design: .serif))
-                            .foregroundColor(.white)
-                    )
-
-                    // Match % Pill
-                    Text("\(match.compatibilityScore)%")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundColor(AppColors.textPrimary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.95))
-                        .clipShape(Capsule())
-                        .padding(10)
-                }
-
-                // Info
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(match.name), \(match.age)")
-                        .font(.system(size: 16, weight: .bold, design: .serif))
-                        .foregroundColor(AppColors.textPrimary)
-
-                    Text(match.occupation)
-                        .font(.system(size: 13))
-                        .foregroundColor(AppColors.textSecondary)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 4)
-                .padding(.bottom, 6)
-            }
-            .padding(8)
-            .background(AppColors.surfaceWhite)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(AppColors.borderSubtle, lineWidth: 1)
-            )
-            .shadow(color: AppColors.subtleShadow, radius: 8, y: 3)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-}
-
-private extension Color {
-    init(hex: String) {
-        let hex = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var int: UInt64 = 0
-        Scanner(string: hex).scanHexInt64(&int)
-        let r, g, b: UInt64
-        switch hex.count {
-        case 6:
-            (r, g, b) = (int >> 16, int >> 8 & 0xFF, int & 0xFF)
-        default:
-            (r, g, b) = (255, 90, 122)
-        }
-        self.init(
-            .sRGB,
-            red: Double(r) / 255,
-            green: Double(g) / 255,
-            blue: Double(b) / 255,
-            opacity: 1
-        )
-    }
-}
-
-#Preview {
-    MatchListView()
-        .environment(AppState())
 }

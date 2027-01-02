@@ -1,84 +1,79 @@
 import Foundation
 
-public enum DatingIntention: String, CaseIterable, Identifiable, Codable, Sendable {
-    case longTerm = "Soulmate & Long-term"
-    case lifePartner = "Deep Connection"
-    case casualExploring = "Thoughtful Dating"
-    case openToPossibilities = "Open to Possibilities"
-    
-    public var id: String { rawValue }
-    
-    public var iconName: String {
+enum DatingIntention: String, CaseIterable, Identifiable, Codable, Sendable {
+    case longTerm, deepConnection, thoughtful, open
+
+    var id: String { rawValue }
+
+    var title: String {
         switch self {
-        case .longTerm: return "heart.fill"
-        case .lifePartner: return "sparkles"
-        case .casualExploring: return "magnifyingglass"
-        case .openToPossibilities: return "wand.and.stars"
+        case .longTerm: "A long-term partner"
+        case .deepConnection: "Something serious, no rush"
+        case .thoughtful: "Good dates, see what grows"
+        case .open: "Still figuring it out"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .longTerm: "You'll see people who want the same first"
+        case .deepConnection: "Slow start, real intent"
+        case .thoughtful: "Curious, not casual"
+        case .open: "Honest is a good place to start"
         }
     }
 }
 
-public struct PersonalityInsight: Identifiable, Codable, Sendable {
-    public let id: UUID
-    public let title: String
-    public let value: String
-    public let icon: String
-    public let score: Int // 0 - 100
-    public let explanation: String
+enum Gender: String, Codable, Sendable { case woman, man, nonbinary }
 
-    public init(
-        id: UUID = UUID(),
-        title: String,
-        value: String,
-        icon: String,
-        score: Int,
-        explanation: String
-    ) {
-        self.id = id
-        self.title = title
-        self.value = value
-        self.icon = icon
-        self.score = score
-        self.explanation = explanation
+enum ShowMe: String, CaseIterable, Identifiable, Codable, Sendable {
+    case everyone, women, men
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+
+    func includes(_ gender: Gender) -> Bool {
+        switch self {
+        case .everyone: true
+        case .women: gender != .man
+        case .men: gender != .woman
+        }
     }
 }
 
-public struct UserProfile: Identifiable, Codable, Sendable {
-    public var id: UUID
-    public var name: String
-    public var age: Int
-    public var occupation: String
-    public var location: String
-    public var personalitySummary: String
-    public var interests: [String]
-    public var traits: [String]
-    public var intention: DatingIntention
-    public var quote: String
-    public var personalityInsights: [PersonalityInsight]
+struct PromptAnswer: Codable, Hashable, Identifiable, Sendable {
+    var question: String
+    var answer: String
+    var id: String { question }
 
-    public init(
-        id: UUID = UUID(),
-        name: String = "Alex",
-        age: Int = 26,
-        occupation: String = "Product Designer",
-        location: String = "San Francisco",
-        personalitySummary: String = "Creative explorer",
-        interests: [String] = ["Architecture", "Coffee", "Vinyl"],
-        traits: [String] = ["Empathetic", "Curious", "Reflective"],
-        intention: DatingIntention = .longTerm,
-        quote: String = "Designing spaces with intention and looking for genuine conversations.",
-        personalityInsights: [PersonalityInsight] = []
-    ) {
-        self.id = id
-        self.name = name
-        self.age = age
-        self.occupation = occupation
-        self.location = location
-        self.personalitySummary = personalitySummary
-        self.interests = interests
-        self.traits = traits
-        self.intention = intention
-        self.quote = quote
-        self.personalityInsights = personalityInsights
-    }
+    static let questions = [
+        "A perfect slow Sunday",
+        "I'll know it's going well when",
+        "The hill I'll die on",
+        "Ask me about",
+        "We'll get along if",
+        "My most useless skill"
+    ]
+}
+
+struct UserProfile: Codable, Hashable, Sendable {
+    var name = ""
+    var age = 27
+    var occupation = ""
+    var location = "San Francisco"
+    var bio = ""
+    var interests: [String] = []
+    var intention: DatingIntention = .deepConnection
+    var soulprint: Soulprint = .blank
+    var portrait: PortraitSpec = MockDataProvider.userPortraits[0]
+    var prompts: [PromptAnswer] = []
+
+    var displayName: String { name.trimmingCharacters(in: .whitespaces).isEmpty ? "You" : name }
+}
+
+enum Interests {
+    static let all = [
+        "Coffee", "Architecture", "Live music", "Ceramics", "Hiking", "Books", "Vinyl", "Cooking",
+        "Film photography", "Surfing", "Cinema", "Plants", "Night drives", "Museums", "Running",
+        "Ramen", "Astronomy", "Dancing", "Cycling", "Languages"
+    ]
 }

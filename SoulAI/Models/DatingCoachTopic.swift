@@ -1,40 +1,34 @@
 import Foundation
 
-public struct DatingCoachPromptCategory: Identifiable, Codable, Sendable {
-    public let id: String
-    public let title: String
-    public let icon: String
-    public let prompts: [String]
-
-    public init(id: String = UUID().uuidString, title: String, icon: String, prompts: [String]) {
-        self.id = id
-        self.title = title
-        self.icon = icon
-        self.prompts = prompts
-    }
+/// A line the coach wrote that can be dropped straight into a chat.
+struct CoachDraft: Codable, Hashable, Identifiable, Sendable {
+    var label: String
+    var text: String
+    var id: String { label + text }
 }
 
-public struct DatingCoachAdviceCard: Identifiable, Codable, Sendable {
-    public let id: UUID
-    public let title: String
-    public let category: String
-    public let summary: String
-    public let actionableSteps: [String]
-    public let icon: String
+struct CoachMessage: Identifiable, Codable, Sendable {
+    var id = UUID()
+    var isFromUser: Bool
+    var text: String
+    var drafts: [CoachDraft] = []
+    var followUps: [String] = []
+    /// Who the advice is about, so drafts land in the right chat.
+    var personID: UUID?
+}
 
-    public init(
-        id: UUID = UUID(),
-        title: String,
-        category: String,
-        summary: String,
-        actionableSteps: [String],
-        icon: String
-    ) {
-        self.id = id
-        self.title = title
-        self.category = category
-        self.summary = summary
-        self.actionableSteps = actionableSteps
-        self.icon = icon
-    }
+/// Something worth doing now, found by reading the user's chats.
+struct CoachNudge: Identifiable, Sendable {
+    let person: MatchProfile
+    let title: String
+    let detail: String
+    /// Label and question for the button. Missing when the best move is to wait.
+    var ask: String?
+    var id: UUID { person.id }
+}
+
+struct CoachReply: Sendable {
+    var text: String
+    var drafts: [CoachDraft] = []
+    var followUps: [String] = []
 }

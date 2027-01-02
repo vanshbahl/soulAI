@@ -1,54 +1,84 @@
 import SwiftUI
 
-public struct FloatingTabBar: View {
+struct FloatingTabBar: View {
+    @Environment(AppState.self) private var app
     @Binding var selectedTab: AppTab
+    let unread: Int
+    let waiting: Int
+    @Namespace private var space
 
-    public init(selectedTab: Binding<AppTab>) {
-        self._selectedTab = selectedTab
-    }
-
-    public var body: some View {
+    var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { tab in
-                let isSelected = selectedTab == tab
-                Button(action: {
-                    #if os(iOS)
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    #endif
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                        selectedTab = tab
-                    }
-                }) {
-                    VStack(spacing: 4) {
-                        Image(systemName: isSelected ? tab.selectedIconName : tab.iconName)
-                            .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
-                            .foregroundColor(isSelected ? AppColors.accentCoral : AppColors.textMuted)
-                            .scaleEffect(isSelected ? 1.08 : 1.0)
-
-                        Text(tab.rawValue)
-                            .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
-                            .foregroundColor(isSelected ? AppColors.accentCoral : AppColors.textSecondary)
+                Button {
+                    guard selectedTab != tab else { return }
+                    Haptics.select()
+                    withAnimation(Motion.bouncy) { selectedTab = tab }
+                } label: {
+                    VStack(spacing: 1) {
+                        ZStack {
+                            if selectedTab == tab {
+                                SoulprintShape(app.user.soulprint, softness: 0.6)
+                                    .fill(AppColors.petal)
+                                    .frame(width: 42, height: 42)
+                                    .matchedGeometryEffect(id: "tab", in: space)
+                            }
+                            icon(tab)
+                                .frame(width: 42, height: 36)
+                                .overlay(alignment: .topTrailing) { badge(tab) }
+                        }
+                        .frame(height: 40)
+                        Text(tab.title)
+                            .font(.system(size: 11, weight: selectedTab == tab ? .bold : .medium))
+                            .foregroundStyle(selectedTab == tab ? AppColors.ink : AppColors.inkSoft)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 50)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(PlainButtonStyle())
+                .buttonStyle(PressStyle(scale: 0.9))
+                .accessibilityLabel(tab.title)
+                .accessibilityValue(accessibilityValue(tab))
+                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 70)
-        .background(AppColors.surfaceWhite)
-        .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 40, style: .continuous)
-                .stroke(AppColors.borderSubtle, lineWidth: 1)
-        )
-        .shadow(color: AppColors.pillShadow, radius: 18, x: 0, y: 6)
+        .padding(.horizontal, 8)
+        .frame(height: 68)
+        .background {
+            Capsule().fill(AppColors.surface)
+                .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 5)
+        }
     }
-}
 
-#Preview {
-    FloatingTabBar(selectedTab: .constant(.discover))
-        .padding()
-        .background(AppColors.backgroundWarm)
+    @ViewBuilder
+    private func icon(_ tab: AppTab) -> some View {
+        let on = selectedTab == tab
+        let tint = on ? AppColors.night : AppColors.inkSoft
+        switch tab {
+        case .discover: Image(systemName: on ? "rectangle.portrait.on.rectangle.portrait.angled.fill" : "rectangle.portrait.on.rectangle.portrait.angled").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+        case .matches: Image(systemName: on ? "heart.fill" : "heart").font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
+        case .chats: Image(systemName: on ? "bubble.fill" : "bubble").font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+        case .coach: SoulprintShape(Soulprint(0.95, 0.6, 0.8, 0.7, 0.9, 0.55)).fill(tint).frame(width: 23, height: 23)
+        case .you: UserPortrait(focus: .face).frame(width: 28, height: 28).clipShape(Circle())
+        }
+    }
+
+    @ViewBuilder
+    private func badge(_ tab: AppTab) -> some View {
+        let count = tab == .chats ? unread : tab == .matches ? waiting : 0
+        if count > 0 {
+            Text("\(count)")
+                .font(.system(size: 11, weight: .heavy))
+                .foregroundStyle(AppColors.night)
+                .frame(minWidth: 17, minHeight: 17)
+                .background(AppColors.poppy, in: Circle())
+        }
+    }
+
+    private func accessibilityValue(_ tab: AppTab) -> String {
+        switch tab {
+        case .chats where unread > 0: "\(unread) unread"
+        case .matches where waiting > 0: "\(waiting) people like you"
+        default: ""
+        }
+    }
 }
