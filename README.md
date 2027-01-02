@@ -33,3 +33,9 @@ Everything runs on the phone. There is no server, account, network call or langu
 ## Docs
 
 [Product](DOCS/01_PRD.md), [technical](DOCS/02_TRD.md), [design](DOCS/03_UI_UX_DESIGN.md), [flow](DOCS/04_APP_FLOW.md), [future backend](DOCS/05_BACKEND_SCHEMA.md), [status](DOCS/06_IMPLEMENTATION_PLAN.md), [redesign report](DOCS/07_REDESIGN_REPORT.md)
+
+## License
+
+Copyright (C) 2026 Vansh Bahl
+
+Licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0-only). See [LICENSE](LICENSE).
